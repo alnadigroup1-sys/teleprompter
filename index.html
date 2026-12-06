@@ -160,7 +160,7 @@ function route(){const h=location.hash.slice(1);const m=h.match(/^control-(\d{6}
 window.addEventListener('hashchange',route);
 
 /* ---------- LINK (PeerJS, works on any static host) ---------- */
-let peer=null, conns=[], code='';
+let peer=null, conns=[], code='', idTries=0;
 function send(topic,data){for(const c of conns){try{if(c.open)c.send({topic,data})}catch(e){}}}
 function handle(m){if(!m||typeof m.topic!=='string')return;const f=handlers[m.topic];if(f)f(m.data)}
 function addConn(c){
@@ -169,6 +169,7 @@ function addConn(c){
   c.on('close',()=>{conns=conns.filter(x=>x!==c)});
   c.on('error',()=>{conns=conns.filter(x=>x!==c)});
 }
+addEventListener('pagehide',()=>{try{peer&&peer.destroy()}catch(e){}});
 function peerOk(){return typeof Peer==='function'}
 function startDisplay(){
   if(peer||!peerOk())return;
@@ -177,7 +178,8 @@ function startDisplay(){
   $('pCode').textContent=code;
   peer=new Peer('alnadi-tp-'+code);
   peer.on('connection',addConn);
-  peer.on('error',e=>{if(e.type==='unavailable-id'){peer.destroy();peer=null;ls.set('tp-code','');startDisplay()}});
+  peer.on('open',()=>{idTries=0});
+  peer.on('error',e=>{if(e.type==='unavailable-id'){peer.destroy();peer=null;if(++idTries>8){idTries=0;ls.set('tp-code','')}$('pCode').textContent=code;setTimeout(startDisplay,idTries?4000:0)}});
   peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
   const url=location.href.split('#')[0]+'#control-'+code;
   try{$('qr').innerHTML='';new QRCode($('qr'),{text:url,width:180,height:180})}catch(e){$('qr').classList.add('hide')}
