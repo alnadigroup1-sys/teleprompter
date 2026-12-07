@@ -53,10 +53,10 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 <style>
 #display{position:fixed;top:0;right:0;bottom:0;left:0;background:#000;color:#fff;overflow:hidden;cursor:none}
 #stage{position:absolute;top:0;right:0;bottom:0;left:0}
-#text{position:absolute;left:0;right:0;top:0;white-space:pre-wrap;font-weight:600;line-height:1.45;will-change:transform;unicode-bidi:plaintext}
-#rline{position:absolute;left:0;right:0;height:0;border-top:2px solid rgba(229,50,45,.55);pointer-events:none}
-#rline::before,#rline::after{content:"";position:absolute;top:-9px;border:8px solid transparent}
-#rline::before{left:0;border-left-color:var(--red)}#rline::after{right:0;border-right-color:var(--red)}
+#text,#previewText{position:absolute;left:0;right:0;top:0;white-space:pre-wrap;font-weight:600;line-height:1.45;will-change:transform;unicode-bidi:plaintext}
+#rline,#previewLine{position:absolute;left:0;right:0;height:0;border-top:2px solid rgba(229,50,45,.55);pointer-events:none}
+#rline::before,#rline::after,#previewLine::before,#previewLine::after{content:"";position:absolute;top:-9px;border:8px solid transparent}
+#rline::before,#previewLine::before{left:0;border-left-color:var(--red)}#rline::after,#previewLine::after{right:0;border-right-color:var(--red)}
 #dhud{position:absolute;top:10px;right:12px;font-size:13px;color:#888;display:flex;gap:14px;align-items:center;cursor:auto}
 #dhud button{min-height:32px;background:#1a1a1a;border-color:#333;color:#bbb;font-size:13px}
 #display:hover #dhud{opacity:1}#dhud{opacity:.45;transition:opacity .3s}
@@ -96,10 +96,37 @@ input[type=range]{width:100%;accent-color:var(--red);height:32px}
 textarea{width:100%;min-height:220px;font-size:16px;line-height:1.6;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg);resize:vertical;unicode-bidi:plaintext}
 .hint{font-size:13px;color:var(--mut);margin:6px 0 0}
 h2{font-size:17px;margin:0 0 8px}
+.preview-card{position:sticky;top:0;z-index:2;padding:10px 12px 12px}
+.preview-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:6px}
+.preview-head h2{margin:0 0 0 8px}.preview-head .hint{margin:0}
+#previewWindow{margin:0 auto;overflow:hidden;background:#000;color:#fff;border-radius:8px;position:relative;height:180px}
+#previewCanvas{position:absolute;top:0;left:0;transform-origin:0 0;overflow:hidden}
+#previewStage{position:absolute;top:0;right:0;bottom:0;left:0}
+#previewText.moving{transition:transform .35s linear}
+.library-row{display:flex;margin-top:8px;align-items:stretch}
+.library-row input,.library-row select{flex:1;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.library-row button{margin-right:8px}
+@media (max-height:540px){.preview-card{position:relative}}
+@media (prefers-reduced-motion:reduce){#previewText.moving{transition:none}}
 </style>
 <section id="control" class="hide">
   <div class="top"><span><span class="dot" id="cDot"></span><span id="cStat">مستني الشاشة…</span></span><button data-go="home">رجوع</button></div>
   <form class="card" id="pairF"><h2>اربط بالشاشة</h2><div style="display:flex;gap:8px"><input id="codeIn" inputmode="numeric" maxlength="6" placeholder="كود من 6 أرقام" style="flex:1;min-height:48px;font-size:22px;text-align:center;letter-spacing:.2em;direction:ltr;border:1px solid var(--line);border-radius:12px;background:var(--bg)"><button type="submit" style="font-weight:700">ربط</button></div><p class="hint" id="pairMsg">الكود ظاهر على الشاشة اللي هتعرض عليها.</p></form>
+  <section class="card preview-card" aria-labelledby="previewHeading">
+    <div class="preview-head">
+      <h2 id="previewHeading">معاينة العارض</h2>
+      <p class="hint" id="previewStatus">مقاس تقديري لحد ما تتصل بالعارض</p>
+    </div>
+    <div id="previewWrap">
+      <div id="previewWindow">
+        <div id="previewCanvas">
+          <div id="previewStage"><div id="previewText"></div></div>
+          <div class="fadeT"></div><div class="fadeB"></div>
+          <div id="previewLine" aria-hidden="true"></div>
+        </div>
+      </div>
+    </div>
+  </section>
   <button id="play"><svg viewBox="0 0 24 24" fill="currentColor"><path id="pIcon" d="M7 4l13 8-13 8z"/></svg><span id="pTxt">تشغيل</span></button>
   <div class="card">
     <div class="row">
@@ -125,8 +152,20 @@ h2{font-size:17px;margin:0 0 8px}
   <div class="card">
     <h2>السكريبت</h2>
     <textarea id="script" spellcheck="false"></textarea>
-    <p class="hint">أي تعديل بيتبعت للشاشة تلقائي. السكريبت بيتحفظ على الموبايل ده بس.</p>
+    <p class="hint">أي تعديل في النص بيتبعت للعارض تلقائي.</p>
   </div>
+  <section class="card" aria-labelledby="libraryHeading">
+    <h2 id="libraryHeading">النصوص المحفوظة</h2>
+    <form class="library-row" id="saveScriptForm">
+      <input id="scriptTitle" aria-label="اسم النص" placeholder="اسم النص" maxlength="80" required>
+      <button type="submit">حفظ النص</button>
+    </form>
+    <div class="library-row">
+      <select id="savedScripts" aria-label="اختار نص محفوظ"></select>
+    </div>
+    <p class="hint">النصوص بتتحفظ في المتصفح ده. اكتب اسم جديد عشان تحفظ نسخة منفصلة.</p>
+    <p class="hint" id="libraryStatus" role="status"></p>
+  </section>
 </section>
 
 <script src="https://unpkg.com/peerjs@1.3.2/dist/peerjs.min.js"></script>
@@ -150,13 +189,13 @@ Mixed English lines work too — each line keeps its own direction.
 let room=null, role='home';
 const st={playing:false,speed:5,size:64,margin:10,line:35,mirH:false,mirV:false,center:false};
 let script='', pos=0, maxPos=1, lastCmd='', lastSeen=0;
-const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}}};
 
 function show(r){
   role=r;
   for(const s of ['home','display','control'])$(s).classList.toggle('hide',s!==r);
   if(location.hash.slice(1)!==(r==='home'?'':r))history.replaceState(null,'',r==='home'?location.pathname:'#'+r);
-  if(r==='control'){const s=ls.get('tp-ctl-code');if(s&&!conns.length)connectTo(s);emitScript();emitState()}
+  if(r==='control'){renderPreview();const s=ls.get('tp-ctl-code');if(s&&!conns.length)connectTo(s);emitScript();emitState()}
   if(r==='display'){applyDisplay();startDisplay();send('hello',{})}
 }
 const navigationButtons = document.querySelectorAll('button[data-go]');
@@ -207,19 +246,22 @@ setInterval(()=>{if(role==='control'&&code&&!conns.some(c=>c.open)&&peer&&!peer.
 const text=$('text'), stage=$('stage');
 function applyDisplay(){
   text.textContent=script||'مستني السكريبت من الموبايل…';
-  text.style.fontSize=st.size+'px';
-  text.style.padding=`0 ${st.margin}vw`;
-  text.style.textAlign=st.center?'center':'start';
-  stage.style.transform=`scale(${st.mirH?-1:1},${st.mirV?-1:1})`;
-  $('rline').style.top=st.line+'%';
+  stylePrompt(text,stage,$('rline'),innerWidth);
   measure();place();
+}
+function stylePrompt(target, surface, line, width){
+  target.style.fontSize=st.size+'px';
+  target.style.padding='0 '+(width*st.margin/100)+'px';
+  target.style.textAlign=st.center?'center':'start';
+  surface.style.transform='scale('+(st.mirH?-1:1)+','+(st.mirV?-1:1)+')';
+  line.style.top=st.line+'%';
 }
 function measure(){const H=innerHeight;maxPos=Math.max(1,text.scrollHeight-H*0.25)}
 function place(){
   const H=innerHeight;pos=Math.min(Math.max(pos,0),maxPos);
   text.style.transform=`translateY(${H*st.line/100-pos}px)`;
 }
-window.addEventListener('resize',()=>{if(role==='display'){measure();place()}});
+window.addEventListener('resize',()=>{if(role==='display'){stylePrompt(text,stage,$('rline'),innerWidth);measure();place()}if(role==='control')renderPreview()});
 let last=performance.now();
 function tick(now){
   const dt=Math.min(0.1,(now-last)/1000);last=now;
@@ -231,7 +273,7 @@ function tick(now){
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
-setInterval(()=>{if(role==='display')send('pos',{f:pos/maxPos,playing:st.playing})},400);
+setInterval(()=>{if(role==='display')send('pos',{f:pos/maxPos,playing:st.playing,w:innerWidth,h:innerHeight,y:pos})},400);
 function doCmd(c){
   if(!c||c.id===lastCmd)return;lastCmd=c.id;
   const step=st.size*1.45*3;
@@ -253,8 +295,35 @@ document.addEventListener('keydown',e=>{
 $('fsBtn').addEventListener('click',()=>{try{const d=document.documentElement,f=d.requestFullscreen||d.webkitRequestFullscreen;const p=f&&f.call(d);if(p&&p.catch)p.catch(()=>{})}catch(e){}});
 setInterval(()=>{
   if(role==='display'){const on=conns.some(c=>c.open);$('dDot').classList.toggle('on',on);$('dStat').textContent=!peerOk()?'مفيش اتصال: Space للتشغيل والأسهم للتحكم':on?'الريموت متصل · الكود '+code:'الكود '+code+' · مستني الموبايل';if(!on&&!peerOk())$('pair').classList.add('hide')}
-  if(role==='control'){const on=Date.now()-lastSeen<3000&&conns.some(c=>c.open);$('cDot').classList.toggle('on',on);$('cStat').textContent=on?'الشاشة متصلة':code?'بيحاول يتصل بالشاشة…':'اكتب كود الشاشة تحت'}
+  if(role==='control'){const on=Date.now()-lastSeen<3000&&conns.some(c=>c.open);$('cDot').classList.toggle('on',on);$('cStat').textContent=on?'الشاشة متصلة':code?'بيحاول يتصل بالشاشة…':'اكتب كود الشاشة تحت';if(!on&&viewerFrame){viewerFrame=null;renderPreview()}}
 },1000);
+
+/* ---------- CONTROLLER PREVIEW ---------- */
+const previewText=$('previewText'), previewStage=$('previewStage'), previewLine=$('previewLine');
+const previewCanvas=$('previewCanvas'), previewWindow=$('previewWindow');
+const previewWrap=$('previewWrap'), previewStatus=$('previewStatus');
+let viewerFrame=null, previewProgress=0, previewHeight=768, previewLimit=1;
+function renderPreview(){
+  if(role!=='control')return;
+  const width=viewerFrame?viewerFrame.w:1024;
+  previewHeight=viewerFrame?viewerFrame.h:768;
+  const scale=Math.min(previewWrap.clientWidth/width,220/previewHeight);
+  previewWindow.style.width=(width*scale)+'px';
+  previewWindow.style.height=(previewHeight*scale)+'px';
+  previewCanvas.style.width=width+'px';
+  previewCanvas.style.height=previewHeight+'px';
+  previewCanvas.style.transform='scale('+scale+')';
+  if(previewText.textContent!==script)previewText.textContent=script;
+  stylePrompt(previewText,previewStage,previewLine,width);
+  previewLimit=Math.max(1,previewText.scrollHeight-previewHeight*0.25);
+  previewStatus.textContent=viewerFrame?'متزامنة مع العارض':'مقاس تقديري لحد ما تتصل بالعارض';
+  movePreview();
+}
+function movePreview(){
+  const offset=viewerFrame?viewerFrame.y:previewProgress*previewLimit;
+  previewText.classList.toggle('moving',!!(viewerFrame&&viewerFrame.playing&&st.playing));
+  previewText.style.transform='translateY('+(previewHeight*st.line/100-offset)+'px)';
+}
 
 /* ---------- CONTROL ---------- */
 const sliders=['speed','size','margin','line'];
@@ -263,6 +332,7 @@ function syncUI(){
   $('mirH').setAttribute('aria-pressed',st.mirH);$('mirV').setAttribute('aria-pressed',st.mirV);$('align').setAttribute('aria-pressed',st.center);
   $('play').classList.toggle('on',st.playing);$('pTxt').textContent=st.playing?'إيقاف':'تشغيل';
   $('pIcon').setAttribute('d',st.playing?'M6 4h4v16H6zM14 4h4v16h-4z':'M7 4l13 8-13 8z');
+  renderPreview();
 }
 function emitState(){ls.set('tp-state',JSON.stringify(st));send('state',{...st})}
 function emitScript(){send('script',{text:script})}
@@ -276,7 +346,89 @@ function cmd(type,extra){send('cmd',{type,id:Date.now()+'-'+(cmdN++),...extra})}
 document.querySelectorAll('[data-cmd]').forEach(b=>b.addEventListener('click',()=>cmd(b.dataset.cmd)));
 let seekT;$('seek').addEventListener('input',e=>{$('seekO').textContent=Math.round(e.target.value/10)+'%';clearTimeout(seekT);seekT=setTimeout(()=>cmd('seek',{f:e.target.value/1000}),60)});
 let seeking=false;$('seek').addEventListener('pointerdown',()=>seeking=true);addEventListener('pointerup',()=>seeking=false);
-let scrT;$('script').addEventListener('input',e=>{script=e.target.value;ls.set('tp-script',script);clearTimeout(scrT);scrT=setTimeout(emitScript,300)});
+let scrT;
+$('script').addEventListener('input',function(e){
+  script=e.target.value;
+  ls.set('tp-script',script);
+  renderPreview();
+  clearTimeout(scrT);
+  scrT=setTimeout(emitScript,300);
+});
+
+/* ---------- SAVED SCRIPTS ---------- */
+const savedSelect=$('savedScripts'), scriptTitle=$('scriptTitle'), libraryStatus=$('libraryStatus');
+let activeTitle=ls.get('tp-script-active')||'';
+function readSavedScripts(){
+  try{
+    const records=JSON.parse(ls.get('tp-saved-scripts')||'[]');
+    if(Array.isArray(records))return records.filter(function(record){
+      return record&&typeof record.title==='string'&&typeof record.text==='string';
+    });
+  }catch(e){}
+  return [];
+}
+function refreshLibrary(records){
+  savedSelect.textContent='';
+  const placeholder=new Option(records.length?'اختار نص محفوظ':'مفيش نصوص محفوظة لسه','');
+  placeholder.disabled=true;
+  savedSelect.add(placeholder);
+  records.forEach(function(record){savedSelect.add(new Option(record.title,record.title));});
+  savedSelect.disabled=!records.length;
+  savedSelect.value=activeTitle;
+  if(savedSelect.selectedIndex<0)savedSelect.selectedIndex=0;
+}
+$('saveScriptForm').addEventListener('submit',function(e){
+  e.preventDefault();
+  const title=scriptTitle.value.trim();
+  if(!title||!script.trim()){
+    libraryStatus.textContent='اكتب اسم ونص عشان تحفظه.';
+    return;
+  }
+  const records=readSavedScripts();
+  const index=records.findIndex(function(record){return record.title===title;});
+  if(index>=0&&activeTitle!==title){
+    libraryStatus.textContent='الاسم ده موجود. اختار اسم جديد عشان تحفظ النص.';
+    return;
+  }
+  const entry={title:title,text:script};
+  if(index<0)records.unshift(entry);else records[index]=entry;
+  if(!ls.set('tp-saved-scripts',JSON.stringify(records))){
+    libraryStatus.textContent='الحفظ ما تمّش. اتأكد إن المتصفح بيسمح بحفظ البيانات.';
+    return;
+  }
+  activeTitle=title;
+  scriptTitle.value=title;
+  ls.set('tp-script-active',title);
+  refreshLibrary(records);
+  libraryStatus.textContent='اتحفظ: '+title;
+});
+savedSelect.addEventListener('change',function(){
+  const records=readSavedScripts();
+  const record=records.find(function(item){return item.title===savedSelect.value;});
+  if(!record)return;
+  clearTimeout(scrT);
+  activeTitle=record.title;
+  scriptTitle.value=record.title;
+  $('script').value=script=record.text;
+  ls.set('tp-script',script);
+  ls.set('tp-script-active',activeTitle);
+  st.playing=false;
+  previewProgress=0;
+  if(viewerFrame){viewerFrame.y=0;viewerFrame.playing=false;}
+  $('seek').value=0;
+  $('seekO').textContent='0%';
+  $('progF').style.width='0%';
+  syncUI();
+  emitState();
+  emitScript();
+  cmd('top');
+  libraryStatus.textContent='اتفتح: '+record.title;
+});
+window.addEventListener('storage',function(e){
+  if(e.key==='tp-saved-scripts')refreshLibrary(readSavedScripts());
+});
+scriptTitle.value=activeTitle;
+refreshLibrary(readSavedScripts());
 setInterval(()=>{if(role==='control')emitState()},2500);
 
 /* ---------- INIT ---------- */
@@ -291,14 +443,19 @@ const on=(t,f)=>handlers[t]=f;
     lastSeen=Date.now();if(role!=='display'||!d)return;
     const n={};for(const k of Object.keys(st))if(k in d)n[k]=typeof st[k]==='boolean'?!!d[k]:Math.min(200,Math.max(0,+d[k]||0));
     Object.assign(st,n);
-    text.style.fontSize=st.size+'px';text.style.padding=`0 ${st.margin}vw`;text.style.textAlign=st.center?'center':'start';
-    stage.style.transform=`scale(${st.mirH?-1:1},${st.mirV?-1:1})`;$('rline').style.top=st.line+'%';measure();place();
+    stylePrompt(text,stage,$('rline'),innerWidth);measure();place();
   });
   on('script',d=>{lastSeen=Date.now();if(role==='display'&&d&&typeof d.text==='string'){script=d.text;const f=pos/maxPos;text.textContent=script||' ';measure();pos=f*maxPos;place()}});
   on('cmd',d=>{lastSeen=Date.now();if(role==='display')doCmd(d)});
   on('pos',d=>{
     lastSeen=Date.now();if(role!=='control'||!d)return;
     const f=Math.min(1,Math.max(0,+d.f||0));$('progF').style.width=(f*100)+'%';
+    previewProgress=f;
+    if(d.w>0&&d.h>0&&d.w<=16384&&d.h<=16384&&isFinite(d.y)){
+      const sizeChanged=!viewerFrame||viewerFrame.w!==d.w||viewerFrame.h!==d.h;
+      viewerFrame={w:d.w,h:d.h,y:d.y,playing:d.playing};
+      if(sizeChanged)renderPreview();else movePreview();
+    }else{movePreview();}
     if(!seeking){$('seek').value=Math.round(f*1000);$('seekO').textContent=Math.round(f*100)+'%'}
     if(!!d.playing!==st.playing&&!d.playing&&f>=0.999){st.playing=false;syncUI()}
   });
