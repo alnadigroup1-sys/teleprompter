@@ -99,6 +99,8 @@ h2{font-size:17px;margin:0 0 8px}
 .preview-card{position:sticky;top:0;z-index:2;padding:10px 12px 12px}
 .preview-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:6px}
 .preview-head h2{margin:0 0 0 8px}.preview-head .hint{margin:0}
+.preview-toggle{display:flex;align-items:center;min-height:32px;font-size:13px;cursor:pointer}
+.preview-toggle input{margin:0 0 0 6px;accent-color:var(--red)}
 #previewWindow{margin:0 auto;overflow:hidden;background:#000;color:#fff;border-radius:8px;position:relative;height:180px}
 #previewCanvas{position:absolute;top:0;left:0;transform-origin:0 0;overflow:hidden}
 #previewStage{position:absolute;top:0;right:0;bottom:0;left:0}
@@ -116,6 +118,7 @@ h2{font-size:17px;margin:0 0 8px}
     <div class="preview-head">
       <h2 id="previewHeading">معاينة العارض</h2>
       <p class="hint" id="previewStatus">مقاس تقديري لحد ما تتصل بالعارض</p>
+      <label class="preview-toggle"><input id="previewUnmirrored" type="checkbox">بدون انعكاس في المعاينة</label>
     </div>
     <div id="previewWrap">
       <div id="previewWindow">
@@ -249,11 +252,11 @@ function applyDisplay(){
   stylePrompt(text,stage,$('rline'),innerWidth);
   measure();place();
 }
-function stylePrompt(target, surface, line, width){
+function stylePrompt(target, surface, line, width, unmirrored){
   target.style.fontSize=st.size+'px';
   target.style.padding='0 '+(width*st.margin/100)+'px';
   target.style.textAlign=st.center?'center':'start';
-  surface.style.transform='scale('+(st.mirH?-1:1)+','+(st.mirV?-1:1)+')';
+  surface.style.transform=unmirrored?'none':'scale('+(st.mirH?-1:1)+','+(st.mirV?-1:1)+')';
   line.style.top=st.line+'%';
 }
 function measure(){const H=innerHeight;maxPos=Math.max(1,text.scrollHeight-H*0.25)}
@@ -302,6 +305,12 @@ setInterval(()=>{
 const previewText=$('previewText'), previewStage=$('previewStage'), previewLine=$('previewLine');
 const previewCanvas=$('previewCanvas'), previewWindow=$('previewWindow');
 const previewWrap=$('previewWrap'), previewStatus=$('previewStatus');
+const previewUnmirrored=$('previewUnmirrored');
+previewUnmirrored.checked=ls.get('tp-preview-unmirrored')==='1';
+previewUnmirrored.addEventListener('change',function(){
+  ls.set('tp-preview-unmirrored',previewUnmirrored.checked?'1':'0');
+  renderPreview();
+});
 let viewerFrame=null, previewProgress=0, previewHeight=768, previewLimit=1;
 function renderPreview(){
   if(role!=='control')return;
@@ -314,7 +323,7 @@ function renderPreview(){
   previewCanvas.style.height=previewHeight+'px';
   previewCanvas.style.transform='scale('+scale+')';
   if(previewText.textContent!==script)previewText.textContent=script;
-  stylePrompt(previewText,previewStage,previewLine,width);
+  stylePrompt(previewText,previewStage,previewLine,width,previewUnmirrored.checked);
   previewLimit=Math.max(1,previewText.scrollHeight-previewHeight*0.25);
   previewStatus.textContent=viewerFrame?'متزامنة مع العارض':'مقاس تقديري لحد ما تتصل بالعارض';
   movePreview();
